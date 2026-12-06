@@ -1,0 +1,18 @@
+ .gitignore                | 8 [32m++++++++[m
+ algorithms/__init__.py    | 0
+ algorithms/backtrack.py   | 0
+ algorithms/crow_search.py | 0
+ data/datasets.json        | 0
+ docs/TECHNICAL_SPEC.md    | 0
+ experiments/benchmark.py  | 0
+ main.py                   | 0
+ requirements.txt          | 5 [32m+++++[m
+ results/.gitkeep          | 0
+ tests/test_backtrack.py   | 0
+ tests/test_csa.py         | 0
+ tests/test_validation.py  | 0
+ ui/app.py                 | 0
+ utils/__init__.py         | 0
+ utils/distance.py         | 0
+ utils/validation.py       | 0
+ 17 files changed, 13 insertions(+)
