@@ -1,28 +1,7 @@
-"""
-Crow Search Algorithm (CSA) cho bài toán TSP - tự cài đặt từ đầu.
-Người phụ trách: Nguyễn Quang Linh (Nhóm 8 - Trí tuệ nhân tạo, UEH)
-
-Ý tưởng mã hóa (random-key):
-  - Cố định điểm đầu `start`.
-  - Mỗi con quạ giữ một vector n-1 "khóa số" thực, mỗi khóa ứng với 1 điểm còn lại.
-  - Sắp xếp tăng dần các khóa -> thứ tự thăm. Vì sắp xếp luôn cho hoán vị,
-    mọi nghiệm đều hợp lệ (đủ điểm, không lặp), không cần bước "sửa nghiệm".
-  - Chu trình đóng bằng cạnh quay về điểm đầu khi tính độ dài.
-
-Cập nhật vị trí (Askarzadeh, 2016):
-  Quạ i chọn ngẫu nhiên quạ j (j != i) để bám theo.
-  - Nếu r >= AP (j không biết bị theo dõi): x_i <- x_i + r_i * fl * (m_j - x_i)
-  - Ngược lại (j đánh lừa): x_i <- vị trí ngẫu nhiên mới
-  Sau đó m_i <- x_i mới nếu độ dài tốt hơn m_i cũ.
-"""
 import math
 import random
 import time
 
-
-# ----------------------------------------------------------------------------
-# Hàm phụ (độc lập, có thể thay bằng hàm dùng chung của nhóm - utils/)
-# ----------------------------------------------------------------------------
 def validate_matrix(dist):
     """Kiểm tra ma trận khoảng cách; báo lỗi ValueError nếu sai."""
     if not isinstance(dist, (list, tuple)) or len(dist) == 0:
@@ -66,9 +45,6 @@ def euclid_matrix(points):
     return [[math.dist(p, q) for q in points] for p in points]
 
 
-# ----------------------------------------------------------------------------
-# Thuật toán chính
-# ----------------------------------------------------------------------------
 def crow_search_tsp(
     dist,
     n_crows=30,
@@ -151,7 +127,6 @@ def crow_search_tsp(
             it -= 1
             break
 
-        # 2a. Sinh vị trí mới cho mọi quạ (dùng bộ nhớ của vòng trước)
         new_X, steps = [], []
         for i in range(n_crows):
             j = rng.randrange(n_crows - 1)
@@ -168,7 +143,6 @@ def crow_search_tsp(
             new_X.append(new)
             steps.append((i, j, r, branch))
 
-        # 2b. Đánh giá, cập nhật vị trí và bộ nhớ
         improved_round = False
         for (i, j, r, branch), new in zip(steps, new_X):
             f_new = fitness(new)
@@ -201,7 +175,6 @@ def crow_search_tsp(
 
 
 if __name__ == "__main__":
-    # Demo nhanh: hình vuông cạnh 1 -> tối ưu = 4
     pts = [(0, 0), (1, 0), (1, 1), (0, 1)]
     res = crow_search_tsp(euclid_matrix(pts), seed=42)
     print("Tour:", res["tour"] + [res["tour"][0]])
