@@ -1,4 +1,3 @@
-"""Kiểm thử CSA cho TSP. Chạy:  python -m unittest tests.test_csa -v   (từ thư mục gốc repo)"""
 import itertools
 import math
 import random
@@ -35,7 +34,6 @@ class TestTourLength(unittest.TestCase):
         self.assertAlmostEqual(tour_length(d, [0, 2, 1, 3]), 2 + 2 * math.sqrt(2))
 
     def test_hand_case_3_4_5_triangle(self):
-        # Tam giác vuông 3-4-5: chu vi = 12 (ca tính tay độc lập)
         d = euclid_matrix([(0, 0), (3, 0), (0, 4)])
         self.assertAlmostEqual(tour_length(d, [0, 1, 2]), 12.0)
 
@@ -48,7 +46,6 @@ class TestCSA(unittest.TestCase):
         self.assertTrue(is_valid_tour(res["tour"], 4, 0))
 
     def test_hand_case_rectangle_2x1(self):
-        # Chữ nhật 2x1: tối ưu = 2*(2+1) = 6
         d = euclid_matrix([(0, 0), (2, 0), (2, 1), (0, 1)])
         self.assertAlmostEqual(crow_search_tsp(d, seed=3)["length"], 6.0)
 
