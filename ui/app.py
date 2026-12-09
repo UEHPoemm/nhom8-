@@ -32,7 +32,7 @@ from utils.distance import MIN_DATASET_CITIES, build_distance_matrix, validate_d
 from utils.solver_result import SolverResult
 from utils.validation import validate_tour
 
-ALGORITHMS = {"Backtrack": "algorithms.backtrack", "Crow Search Algorithm (CSA)": "algorithms.crow_search"}
+ALGORITHMS = {"Backtrack": "algorithms.backtrack", "Crow Search Algorithm (CSA)": "algorithms.csa"}
 UNIT = "đơn vị"
 GRACE_SECONDS = 2.0  # chờ thêm nếu thuật toán không tự dừng đúng hạn
 SAMPLES = ["Hình vuông (4 điểm)", "Ngẫu nhiên", "Theo cụm"]
