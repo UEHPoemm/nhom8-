@@ -1,3 +1,4 @@
+import math
 
 def validate_distance_matrix(matrix):
     """
@@ -93,3 +94,17 @@ def calculate_tour_cost(tour, distance_matrix):
         total_cost += distance_matrix[current_city][next_city]
 
     return total_cost
+
+
+def validate_solver_options(start, time_limit):
+    """Validate the starting city and time limit for a solver."""
+    if isinstance(start, bool) or not isinstance(start, int) or start != 0:
+        raise ValueError("Điểm xuất phát phải là thành phố 0.")
+
+    if time_limit is not None and (
+        isinstance(time_limit, bool)
+        or not isinstance(time_limit, (int, float))
+        or not math.isfinite(time_limit)
+        or time_limit < 0
+    ):
+        raise ValueError("Giới hạn thời gian phải là số hữu hạn, không âm.")
