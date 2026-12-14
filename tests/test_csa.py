@@ -4,7 +4,7 @@ import random
 import unittest
 
 from algorithms.csa import (crow_search_tsp, decode, euclid_matrix,
-                            is_valid_tour, tour_length, validate_matrix)
+                            is_valid_tour, solve, tour_length, validate_matrix)
 
 
 def brute_force(dist):
@@ -113,6 +113,21 @@ class TestCSA(unittest.TestCase):
 
 
 class TestInvalidInput(unittest.TestCase):
+    def test_solve_rejects_invalid_search_parameters(self):
+        matrix = euclid_matrix([(0, 0), (1, 0), (1, 1), (0, 1)])
+        invalid = (
+            {"flight_length": float("nan")},
+            {"flight_length": float("inf")},
+            {"flight_length": 10**400},
+            {"max_iterations": 2.5},
+            {"max_iterations": True},
+            {"population_size": 2.5},
+            {"awareness_probability": "0.5"},
+        )
+        for options in invalid:
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                solve(matrix, **options)
+
     def test_bad_matrices(self):
         bad = [[], [[0, 1], [1]], [[0, "a"], [1, 0]], [[0, -1], [-1, 0]],
                [[0, float("nan")], [1, 0]], [[0, float("inf")], [1, 0]], "abc", None]

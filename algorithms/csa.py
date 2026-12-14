@@ -1,21 +1,25 @@
-import math
 import random
+import sys
 import time
 
+if __name__ == "__main__" and not __package__:
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from utils.distance import build_distance_matrix
+from utils.solver_result import SolverResult
+from utils.validation import validate_distance_matrix, validate_solver_options
+
+
+class CSASolverResult(SolverResult):
+    iterations: int
+
+
 def validate_matrix(dist):
-    """Kiểm tra ma trận khoảng cách; báo lỗi ValueError nếu sai."""
-    if not isinstance(dist, (list, tuple)) or len(dist) == 0:
-        raise ValueError("Ma trận khoảng cách rỗng hoặc sai kiểu.")
-    n = len(dist)
-    for row in dist:
-        if not isinstance(row, (list, tuple)) or len(row) != n:
-            raise ValueError("Ma trận khoảng cách phải vuông n x n.")
-        for v in row:
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
-                raise ValueError("Ma trận chứa giá trị không phải số.")
-            if math.isnan(v) or math.isinf(v) or v < 0:
-                raise ValueError("Khoảng cách phải là số hữu hạn, không âm.")
-    return n
+    """Kiểm tra ma trận khoảng cách và trả về số thành phố."""
+    validate_distance_matrix(dist)
+    return len(dist)
 
 
 def tour_length(dist, tour):
@@ -42,7 +46,7 @@ def decode(keys, start, n):
 
 def euclid_matrix(points):
     """Tiện ích: ma trận Euclid từ danh sách tọa độ [(x, y), ...]."""
-    return [[math.dist(p, q) for q in points] for p in points]
+    return build_distance_matrix(points)
 
 
 def crow_search_tsp(
@@ -73,14 +77,14 @@ def crow_search_tsp(
     n = validate_matrix(dist)
     if not isinstance(start, int) or not (0 <= start < n):
         raise ValueError("Điểm đầu không hợp lệ.")
-    if n_crows < 2:
-        raise ValueError("Cần ít nhất 2 con quạ.")
-    if max_iter < 0:
-        raise ValueError("max_iter phải >= 0.")
-    if not (0.0 <= ap <= 1.0):
+    if isinstance(n_crows, bool) or not isinstance(n_crows, int) or n_crows < 2:
+        raise ValueError("Số con quạ phải là số nguyên từ 2 trở lên.")
+    if isinstance(max_iter, bool) or not isinstance(max_iter, int) or max_iter < 0:
+        raise ValueError("Số vòng lặp tối đa phải là số nguyên không âm.")
+    if isinstance(ap, bool) or not isinstance(ap, (int, float)) or not 0.0 <= ap <= 1.0:
         raise ValueError("AP phải nằm trong [0, 1].")
-    if fl <= 0:
-        raise ValueError("Flight length phải > 0.")
+    if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 < fl <= sys.float_info.max:
+        raise ValueError("Độ dài bay phải là số hữu hạn lớn hơn 0.")
 
     params = dict(n_crows=n_crows, max_iter=max_iter, ap=ap, fl=fl, start=start,
                   time_limit=time_limit, patience=patience)
@@ -172,6 +176,27 @@ def crow_search_tsp(
                 timed_out=timed_out, stop_reason=stop_reason,
                 runtime_ms=(time.perf_counter() - t0) * 1000,
                 seed=seed, params=params, trace=trace_log)
+
+
+def solve(
+    distance_matrix, *, start=0, time_limit=None, population_size=30, max_iterations=300,
+    awareness_probability=0.1, flight_length=2.0, seed=None,
+) -> CSASolverResult:
+    """Return a project-standard result while preserving the standalone CSA API."""
+    validate_solver_options(start, time_limit)
+
+    result = crow_search_tsp(
+        distance_matrix, start=start, time_limit=time_limit, n_crows=population_size,
+        max_iter=max_iterations, ap=awareness_probability, fl=flight_length, seed=seed,
+    )
+    return {
+        "route": result["tour"] + [start],
+        "distance": result["length"],
+        "runtime_ms": result["runtime_ms"],
+        "iterations": result["iterations"],
+        "status": "timeout" if result["timed_out"] else "completed",
+        "optimality_proven": False,
+    }
 
 
 if __name__ == "__main__":
