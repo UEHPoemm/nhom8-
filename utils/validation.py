@@ -37,25 +37,56 @@ def validate_distance_matrix(matrix):
 
 
 def validate_tour(tour, number_of_cities, *, start=0):
-    """Validate a closed tour that visits every city once and starts at start."""
+    """
+    Kiem tra chu trinh TSP.
+    Chu trinh phai di qua moi thanh pho dung mot lan
+    va quay ve thanh pho dau tien.
+    """
+
     if not isinstance(tour, (list, tuple)):
-        raise ValueError("Chu trình phải là list hoặc tuple.")
+        raise ValueError("Chu trinh phai la list hoac tuple.")
+
     if number_of_cities < 1:
-        raise ValueError("Cần ít nhất một thành phố.")
+        raise ValueError("Can it nhat 1 thanh pho.")
+
     if len(tour) != number_of_cities + 1:
-        raise ValueError("Chu trình phải có n+1 phần tử.")
-    if any(isinstance(city, bool) or not isinstance(city, int) for city in tour):
-        raise ValueError("Mã thành phố phải là số nguyên.")
+        raise ValueError("Chu trinh phai co n+1 phan tu.")
+
     if tour[0] != start or tour[-1] != start:
-        raise ValueError(f"Chu trình phải xuất phát và quay về thành phố {start}.")
-    if set(tour[:-1]) != set(range(number_of_cities)):
-        raise ValueError("Chu trình phải đi qua mỗi thành phố đúng một lần.")
+        raise ValueError("Chu trinh phai quay ve diem dau.")
+
+    visited = tour[:-1]
+
+    for city in tour:
+        if isinstance(city, bool) or not isinstance(city, int):
+            raise ValueError("Ma thanh pho phai la so nguyen.")
+
+    if len(set(visited)) != number_of_cities:
+        raise ValueError("Chu trinh co thanh pho bi lap.")
+
+    if set(visited) != set(range(number_of_cities)):
+        raise ValueError("Chu trinh khong di qua day du thanh pho.")
 
     return True
 
 
 def calculate_tour_cost(tour, distance_matrix):
-    """Validate both inputs and sum the edges of the closed tour."""
+    """
+    Tinh tong chi phi cua chu trinh TSP.
+    """
+
     validate_distance_matrix(distance_matrix)
-    validate_tour(tour, len(distance_matrix))
-    return sum(distance_matrix[a][b] for a, b in zip(tour, tour[1:]))
+
+    number_of_cities = len(distance_matrix)
+
+    validate_tour(tour, number_of_cities)
+
+    total_cost = 0
+
+    for i in range(len(tour) - 1):
+        current_city = tour[i]
+        next_city = tour[i + 1]
+
+        total_cost += distance_matrix[current_city][next_city]
+
+    return total_cost

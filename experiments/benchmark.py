@@ -1,4 +1,9 @@
-"""Benchmark the Backtracking and CSA TSP solvers."""
+
+"""Benchmark Backtracking vÃ  CSA cho bÃ i toÃ¡n TSP.
+
+Cháº¡y tá»« thÆ° má»¥c gá»‘c dá»± Ã¡n:
+    python -m experiments.benchmark
+"""
 
 import csv
 import json
@@ -9,13 +14,16 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from algorithms.backtrack import solve as backtrack_solve
 from algorithms.csa import solve as csa_solve
 from utils.data_loader import load_datasets
 from utils.solver_result import validate_solver_result
 
 
-ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "results"
 
 TIME_LIMIT = 10.0
@@ -47,8 +55,7 @@ CSV_FIELDS = [
 
 
 def get_code_version():
-    if not (ROOT / ".git").exists():
-        return "unknown"
+    """Láº¥y commit Git hiá»‡n táº¡i náº¿u cÃ³."""
     try:
         return subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
@@ -56,11 +63,12 @@ def get_code_version():
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
-    except (OSError, subprocess.CalledProcessError):
+    except Exception:
         return "unknown"
 
 
 def get_machine_info():
+    """Thu tháº­p thÃ´ng tin mÃ´i trÆ°á»ng thá»±c nghiá»‡m."""
     return {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "operating_system": platform.platform(),
@@ -77,6 +85,7 @@ def get_machine_info():
 
 
 def run_one(algorithm, solve, dataset, seed=None):
+    """Cháº¡y má»™t láº§n vÃ  kiá»ƒm tra nghiá»‡m Ä‘á»™c láº­p."""
     matrix = dataset["distance_matrix"]
 
     params = {
@@ -91,8 +100,20 @@ def run_one(algorithm, solve, dataset, seed=None):
     started = time.perf_counter()
 
     try:
-        result = validate_solver_result(solve(matrix, **params), matrix)
+        result = solve(matrix, **params)
+        distance = result["distance"]
+        runtime_ms = result["runtime_ms"]
         status = result["status"]
+        iterations = result.get("iterations", "")
+
+        valid = False
+        error = ""
+
+        try:
+            distance = validate_solver_result(result, matrix)["distance"]
+            valid = True
+        except (RuntimeError, ValueError, TypeError, KeyError) as exc:
+            error = str(exc)
 
         return {
             "dataset_id": dataset["name"],
@@ -101,13 +122,13 @@ def run_one(algorithm, solve, dataset, seed=None):
             "algorithm": algorithm,
             "parameters": json.dumps(params, ensure_ascii=False),
             "seed": "" if seed is None else seed,
-            "iterations": result.get("iterations", ""),
-            "tour_length": result["distance"],
-            "runtime_ms": result["runtime_ms"],
-            "valid": True,
+            "iterations": iterations,
+            "tour_length": distance if valid else "",
+            "runtime_ms": runtime_ms,
+            "valid": valid,
             "timeout": status == "timeout",
             "status": status,
-            "error": "",
+            "error": error,
         }
 
     except Exception as exc:
@@ -131,6 +152,7 @@ def run_one(algorithm, solve, dataset, seed=None):
 
 
 def run_benchmark():
+    """Cháº¡y toÃ n bá»™ thá»±c nghiá»‡m vÃ  lÆ°u káº¿t quáº£."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
     datasets = load_datasets(ROOT / "data" / "datasets.json")
@@ -214,8 +236,8 @@ def run_benchmark():
     print(f"Tong so lan chay: {len(rows)}")
     print(f"So ket qua hop le: {valid_count}")
     print(f"So lan het gio: {timeout_count}")
-    print(f"CSV: {csv_path.relative_to(ROOT)}")
-    print(f"Thong tin may: {metadata_path.relative_to(ROOT)}")
+    print(f"CSV: {csv_path}")
+    print(f"Thong tin may: {metadata_path}")
 
 
 if __name__ == "__main__":
