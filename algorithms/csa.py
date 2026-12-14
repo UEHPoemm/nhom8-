@@ -1,8 +1,8 @@
 import random
+import sys
 import time
 
 if __name__ == "__main__" and not __package__:
-    import sys
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -77,14 +77,14 @@ def crow_search_tsp(
     n = validate_matrix(dist)
     if not isinstance(start, int) or not (0 <= start < n):
         raise ValueError("Điểm đầu không hợp lệ.")
-    if n_crows < 2:
-        raise ValueError("Cần ít nhất 2 con quạ.")
-    if max_iter < 0:
-        raise ValueError("max_iter phải >= 0.")
-    if not (0.0 <= ap <= 1.0):
+    if isinstance(n_crows, bool) or not isinstance(n_crows, int) or n_crows < 2:
+        raise ValueError("Số con quạ phải là số nguyên từ 2 trở lên.")
+    if isinstance(max_iter, bool) or not isinstance(max_iter, int) or max_iter < 0:
+        raise ValueError("Số vòng lặp tối đa phải là số nguyên không âm.")
+    if isinstance(ap, bool) or not isinstance(ap, (int, float)) or not 0.0 <= ap <= 1.0:
         raise ValueError("AP phải nằm trong [0, 1].")
-    if fl <= 0:
-        raise ValueError("Flight length phải > 0.")
+    if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 < fl <= sys.float_info.max:
+        raise ValueError("Độ dài bay phải là số hữu hạn lớn hơn 0.")
 
     params = dict(n_crows=n_crows, max_iter=max_iter, ap=ap, fl=fl, start=start,
                   time_limit=time_limit, patience=patience)

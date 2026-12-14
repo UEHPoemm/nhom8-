@@ -1,4 +1,4 @@
-import math
+import sys
 
 
 def validate_solver_options(start, time_limit):
@@ -8,8 +8,7 @@ def validate_solver_options(start, time_limit):
     if time_limit is not None and (
         isinstance(time_limit, bool)
         or not isinstance(time_limit, (int, float))
-        or time_limit < 0
-        or (isinstance(time_limit, float) and not math.isfinite(time_limit))
+        or not 0 <= time_limit <= sys.float_info.max
     ):
         raise ValueError("Giới hạn thời gian phải là số hữu hạn, không âm.")
 
@@ -27,7 +26,7 @@ def validate_distance_matrix(matrix):
         for j, value in enumerate(row):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError("Giá trị trong ma trận phải là số.")
-            if value < 0 or (isinstance(value, float) and not math.isfinite(value)):
+            if not 0 <= value <= sys.float_info.max:
                 raise ValueError("Khoảng cách phải hữu hạn và không âm.")
             if i == j and value != 0:
                 raise ValueError("Đường chéo chính phải bằng 0.")

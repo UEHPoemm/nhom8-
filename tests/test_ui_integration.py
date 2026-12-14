@@ -1,6 +1,8 @@
 import math
+from pathlib import Path
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from ui.app import ALGORITHMS, load_solver, validate_solver_result
 from utils.distance import build_distance_matrix
@@ -39,3 +41,26 @@ def test_integration_rejects_solver_distance_that_disagrees_with_matrix():
 
     with pytest.raises(RuntimeError, match="không khớp"):
         validate_solver_result(result, distance_matrix)
+
+
+def test_demo_hides_result_after_algorithm_or_parameter_change():
+    app_path = Path(__file__).resolve().parents[1] / "ui" / "app.py"
+    app = AppTest.from_file(str(app_path), default_timeout=20).run()
+    app.button[0].click().run()
+    assert app.metric[0].value == "4.0000"
+
+    algorithm = next(widget for widget in app.selectbox if widget.label == "Thuật toán")
+    algorithm.set_value("Crow Search Algorithm (CSA)").run()
+    assert not app.exception
+    assert not app.metric
+
+    app.button[0].click().run()
+    assert app.metric[0].value == "4.0000"
+
+    iterations = next(widget for widget in app.number_input if widget.label == "Số vòng lặp tối đa")
+    iterations.set_value(20).run()
+    assert not app.exception
+    assert not app.metric
+
+    app.button[0].click().run()
+    assert app.metric[0].value == "4.0000"

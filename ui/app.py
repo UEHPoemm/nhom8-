@@ -158,15 +158,20 @@ def sidebar() -> dict:
     return cfg
 
 
+def solver_options(cfg: dict) -> dict:
+    options = {"start": 0, "time_limit": cfg["time_limit"]}
+    if cfg["algorithm"].startswith("Crow"):
+        options.update({k: cfg[k] for k in ("population_size", "max_iterations",
+                                             "awareness_probability", "flight_length", "seed")})
+    return options
+
+
 def run_algorithm(cfg: dict, points) -> dict:
     distances = build_distance_matrix(points)
     solve = load_solver(ALGORITHMS[cfg["algorithm"]])
-    kwargs = {"start": 0, "time_limit": cfg["time_limit"]}
-    if cfg["algorithm"].startswith("Crow"):
-        kwargs.update({k: cfg[k] for k in ("population_size", "max_iterations",
-                                           "awareness_probability", "flight_length", "seed")})
+    options = solver_options(cfg)
 
-    job = BackgroundRun(solve, distances, **kwargs)
+    job = BackgroundRun(solve, distances, **options)
     box, bar = st.empty(), st.progress(0.0)
     while not job.done and job.elapsed < cfg["time_limit"] + GRACE_SECONDS:
         box.info(f"⏳ Đang chạy {cfg['algorithm']}... {job.elapsed:.1f} / {cfg['time_limit']:.1f} giây")
@@ -185,6 +190,7 @@ def run_algorithm(cfg: dict, points) -> dict:
         **result,
         "algorithm": cfg["algorithm"],
         "points": list(points),
+        "solver_options": options,
     }
 
 
@@ -246,8 +252,12 @@ def main() -> None:
                     st.error(f"Không chạy được: {exc}")
 
         result = st.session_state.get("tsp_result")
-        if result and result["points"] != list(points):
-            st.info("Dữ liệu đã thay đổi, hãy nhấn **Chạy thuật toán** lại.")
+        if result and (
+            result["points"] != points
+            or result["algorithm"] != cfg["algorithm"]
+            or result.get("solver_options") != solver_options(cfg)
+        ):
+            st.info("Dữ liệu hoặc cấu hình đã thay đổi. Hãy nhấn **Chạy thuật toán** để cập nhật kết quả.")
         elif result:
             show_result(result)
         elif not cfg["run"]:
