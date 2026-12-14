@@ -31,6 +31,14 @@ Streamlit sẽ in địa chỉ cục bộ; mở địa chỉ đó trong trình d
 
 Backtrack tăng rất nhanh theo số thành phố; giao diện cảnh báo khi số điểm lớn và solver có giới hạn thời gian. CSA là thuật toán gần đúng nên không khẳng định đã tìm được tối ưu.
 
+## So sánh hiệu năng
+
+```powershell
+python -m experiments.benchmark
+```
+
+Benchmark chạy Backtracking một lần và CSA với 10 seed cho mỗi bộ dữ liệu, với giới hạn 10 giây mỗi lượt. Kết quả lưu trong `results/benchmark_results.csv` và cấu hình trong `results/benchmark_metadata.json`.
+
 ## Kiểm thử
 
 ```powershell

@@ -29,8 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from utils.distance import MIN_DATASET_CITIES, build_distance_matrix, validate_dataset_coordinates
-from utils.solver_result import SolverResult
-from utils.validation import calculate_tour_cost
+from utils.solver_result import SolverResult, validate_solver_result
 
 ALGORITHMS = {"Backtrack": "algorithms.backtrack", "Crow Search Algorithm (CSA)": "algorithms.csa"}
 UNIT = "đơn vị"
@@ -85,32 +84,6 @@ def load_solver(module_name: str) -> Callable[..., SolverResult]:
     if not callable(solve):
         raise RuntimeError(f"{module_name.replace('.', '/')}.py chưa có hàm solve().")
     return solve
-
-
-def validate_solver_result(result: Any, distance_matrix: list[list[float]]) -> dict:
-    """Kiểm tra kết quả solver và xác nhận lại độ dài bằng ma trận đầu vào."""
-    required_fields = SolverResult.__required_keys__
-    if not isinstance(result, dict) or not required_fields.issubset(result):
-        raise RuntimeError("Hàm solve() phải trả về đủ các trường của SolverResult.")
-
-    try:
-        recalculated_distance = calculate_tour_cost(result["route"], distance_matrix)
-    except (TypeError, ValueError, IndexError) as exc:
-        raise RuntimeError(f"Solver trả về chu trình không hợp lệ: {exc}") from exc
-
-    reported_distance = result["distance"]
-    if (isinstance(reported_distance, bool)
-            or not isinstance(reported_distance, (int, float))
-            or not math.isfinite(reported_distance)):
-        raise RuntimeError("Solver trả về độ dài chu trình không hợp lệ.")
-    if not math.isclose(reported_distance, recalculated_distance, rel_tol=1e-9, abs_tol=1e-9):
-        raise RuntimeError(
-            "Độ dài solver trả về không khớp với ma trận: "
-            f"{reported_distance} != {recalculated_distance}."
-        )
-
-    # Dùng giá trị tính lại để hiển thị trên form sau khi đã đối chiếu.
-    return {**result, "distance": recalculated_distance}
 
 
 class BackgroundRun:
