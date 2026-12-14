@@ -12,6 +12,10 @@ from utils.solver_result import SolverResult
 from utils.validation import validate_distance_matrix, validate_solver_options
 
 
+class CSASolverResult(SolverResult):
+    iterations: int
+
+
 def validate_matrix(dist):
     """Kiểm tra ma trận khoảng cách và trả về số thành phố."""
     validate_distance_matrix(dist)
@@ -177,7 +181,7 @@ def crow_search_tsp(
 def solve(
     distance_matrix, *, start=0, time_limit=None, population_size=30, max_iterations=300,
     awareness_probability=0.1, flight_length=2.0, seed=None,
-) -> SolverResult:
+) -> CSASolverResult:
     """Return a project-standard result while preserving the standalone CSA API."""
     validate_solver_options(start, time_limit)
 
@@ -189,6 +193,7 @@ def solve(
         "route": result["tour"] + [start],
         "distance": result["length"],
         "runtime_ms": result["runtime_ms"],
+        "iterations": result["iterations"],
         "status": "timeout" if result["timed_out"] else "completed",
         "optimality_proven": False,
     }
