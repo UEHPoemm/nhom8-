@@ -30,7 +30,7 @@ if str(ROOT) not in sys.path:
 
 from utils.distance import MIN_DATASET_CITIES, build_distance_matrix, validate_dataset_coordinates
 from utils.solver_result import SolverResult
-from utils.validation import validate_tour
+from utils.validation import calculate_tour_cost
 
 ALGORITHMS = {"Backtrack": "algorithms.backtrack", "Crow Search Algorithm (CSA)": "algorithms.csa"}
 UNIT = "đơn vị"
@@ -85,6 +85,32 @@ def load_solver(module_name: str) -> Callable[..., SolverResult]:
     if not callable(solve):
         raise RuntimeError(f"{module_name.replace('.', '/')}.py chưa có hàm solve().")
     return solve
+
+
+def validate_solver_result(result: Any, distance_matrix: list[list[float]]) -> dict:
+    """Kiểm tra kết quả solver và xác nhận lại độ dài bằng ma trận đầu vào."""
+    required_fields = SolverResult.__required_keys__
+    if not isinstance(result, dict) or not required_fields.issubset(result):
+        raise RuntimeError("Hàm solve() phải trả về đủ các trường của SolverResult.")
+
+    try:
+        recalculated_distance = calculate_tour_cost(result["route"], distance_matrix)
+    except (TypeError, ValueError, IndexError) as exc:
+        raise RuntimeError(f"Solver trả về chu trình không hợp lệ: {exc}") from exc
+
+    reported_distance = result["distance"]
+    if (isinstance(reported_distance, bool)
+            or not isinstance(reported_distance, (int, float))
+            or not math.isfinite(reported_distance)):
+        raise RuntimeError("Solver trả về độ dài chu trình không hợp lệ.")
+    if not math.isclose(reported_distance, recalculated_distance, rel_tol=1e-9, abs_tol=1e-9):
+        raise RuntimeError(
+            "Độ dài solver trả về không khớp với ma trận: "
+            f"{reported_distance} != {recalculated_distance}."
+        )
+
+    # Dùng giá trị tính lại để hiển thị trên form sau khi đã đối chiếu.
+    return {**result, "distance": recalculated_distance}
 
 
 class BackgroundRun:
@@ -153,7 +179,7 @@ def sidebar() -> dict:
             cfg["population_size"] = int(st.number_input("Số con quạ", 2, 500, 30))
             cfg["max_iterations"] = int(st.number_input("Số vòng lặp tối đa", 1, 100_000, 500))
             cfg["awareness_probability"] = float(st.slider("Xác suất nhận biết AP", 0.0, 1.0, 0.1, 0.01))
-            cfg["flight_length"] = float(st.number_input("Độ dài bay fl", 0.0, 10.0, 2.0, 0.1))
+            cfg["flight_length"] = float(st.number_input("Độ dài bay fl", 0.1, 10.0, 2.0, 0.1))
             cfg["seed"] = int(st.number_input("Seed CSA", 0, 2**31 - 1, 7))
         cfg["run"] = st.button("Chạy thuật toán", type="primary", width="stretch")
     return cfg
@@ -181,11 +207,7 @@ def run_algorithm(cfg: dict, points) -> dict:
     if job.error is not None:
         raise job.error
     result = job.result
-    required_fields = SolverResult.__required_keys__
-    if not isinstance(result, dict) or not required_fields.issubset(result):
-        raise RuntimeError("Hàm solve() phải trả về đủ các trường của SolverResult.")
-
-    validate_tour(result["route"], len(points))
+    result = validate_solver_result(result, distances)
     return {
         **result,
         "algorithm": cfg["algorithm"],
