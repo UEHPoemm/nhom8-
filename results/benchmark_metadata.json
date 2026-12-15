@@ -1,10 +1,10 @@
 {
-    "timestamp": "2026-12-14T19:08:50",
+    "timestamp": "2026-12-15T13:21:15",
     "operating_system": "Windows-11-10.0.26300-SP0",
-    "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
     "machine": "AMD64",
-    "python_version": "3.14.8 (tags/v3.14.8:8e6e75d, Sep 30 2026, 18:19:33) [MSC v.1944 64 bit (AMD64)]",
-    "code_version": "ea1fde0ca47ceca1f3ce48334383de1a93d2407b",
+    "python_version": "3.14.8 (main, Oct  3 2026, 01:05:10) [MSC v.1944 64 bit (AMD64)]",
+    "code_version": "70222fa6904f98491fd9abfeaf37621a4bb9e146",
     "time_limit_seconds": 10.0,
     "csa_parameters": {
         "population_size": 30,
