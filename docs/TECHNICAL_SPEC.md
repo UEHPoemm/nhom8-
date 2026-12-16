@@ -1,4 +1,4 @@
-# TIÊU CHUẨN KỸ THUẬT – NHÓM 8
+# TIÊU CHUẨN KỸ THUẬT – NHÓM 14
 
 ## 1. Đề tài
 Ứng dụng thuật toán Backtrack và Crow Search Algorithm cho bài toán TSP.

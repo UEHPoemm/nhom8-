@@ -1,6 +1,8 @@
 import math
 import time
 
+from utils.validation import validate_distance_matrix, validate_solver_options
+
 
 def validate_matrix(dist):
     """Kiểm tra ma trận khoảng cách."""
@@ -29,44 +31,10 @@ def validate_matrix(dist):
     return n
 
 
-def _validate_solver_inputs(dist, start, time_limit):
-    """Kiểm tra dữ liệu đầu vào cho API solve()."""
-
-    n = validate_matrix(dist)
-
-    if isinstance(start, bool) or not isinstance(start, int) or start != 0:
-        raise ValueError("Điểm xuất phát phải là thành phố 0.")
-
-    if time_limit is not None:
-        if isinstance(time_limit, bool) or not isinstance(time_limit, (int, float)):
-            raise ValueError("Giới hạn thời gian không hợp lệ.")
-
-        try:
-            finite = math.isfinite(time_limit)
-        except (TypeError, OverflowError):
-            finite = False
-
-        if not finite or time_limit < 0:
-            raise ValueError("Giới hạn thời gian phải hữu hạn và không âm.")
-
-    for i in range(n):
-        if dist[i][i] != 0:
-            raise ValueError("Đường chéo chính của ma trận phải bằng 0.")
-
-        for j in range(i):
-            if dist[i][j] != dist[j][i]:
-                raise ValueError("Ma trận khoảng cách phải đối xứng.")
-
-    return n
-
-
 def _search_tsp(dist, start=0, trace=False, time_limit=None):
     """Bộ tìm kiếm Backtracking kết hợp cắt nhánh và giới hạn thời gian."""
 
-    n = validate_matrix(dist)
-
-    if isinstance(start, bool) or not isinstance(start, int) or not (0 <= start < n):
-        raise ValueError("Thành phố xuất phát không hợp lệ.")
+    n = len(dist)
 
     # Khởi tạo một chu trình hợp lệ làm nghiệm tốt nhất ban đầu.
     best_tour = [start] + [
@@ -142,6 +110,7 @@ def _search_tsp(dist, start=0, trace=False, time_limit=None):
             )
 
             # Cắt nhánh vì mọi cạnh đều có chi phí không âm.
+
             if next_cost >= best_length:
                 if trace:
                     trace_log.append({
@@ -201,6 +170,11 @@ def _search_tsp(dist, start=0, trace=False, time_limit=None):
 def backtrack_tsp(dist, start=0, trace=False):
     """API độc lập, giữ tương thích với các test Backtracking hiện tại."""
 
+    n = validate_matrix(dist)
+
+    if isinstance(start, bool) or not isinstance(start, int) or not (0 <= start < n):
+        raise ValueError("Thành phố xuất phát không hợp lệ.")
+
     result = _search_tsp(
         dist,
         start=start,
@@ -219,11 +193,8 @@ def backtrack_tsp(dist, start=0, trace=False):
 def solve(distance_matrix, *, start=0, time_limit=None):
     """API chuẩn để giao diện Streamlit gọi Backtracking."""
 
-    _validate_solver_inputs(
-        distance_matrix,
-        start,
-        time_limit
-    )
+    validate_solver_options(start, time_limit)
+    validate_distance_matrix(distance_matrix)
 
     result = _search_tsp(
         distance_matrix,
