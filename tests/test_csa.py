@@ -2,6 +2,7 @@ import itertools
 import math
 import random
 import unittest
+from unittest.mock import patch
 
 from algorithms.csa import (crow_search_tsp, decode, euclid_matrix,
                             is_valid_tour, solve, tour_length, validate_matrix)
@@ -104,6 +105,31 @@ class TestCSA(unittest.TestCase):
         res = crow_search_tsp(d, max_iter=1000, patience=20, seed=1)
         self.assertEqual(res["stop_reason"], "patience")
         self.assertLess(res["iterations"], 1000)
+
+    def test_timeout_during_initialization_keeps_a_valid_tour(self):
+        d = euclid_matrix([(0, 0), (1, 0), (1, 1), (0, 1)])
+        with patch("algorithms.csa.tour_length", wraps=tour_length) as cost:
+            result = solve(d, time_limit=0, seed=7)
+        self.assertEqual(cost.call_count, 1)
+        self.assertEqual(result["status"], "timeout")
+        self.assertEqual(result["iterations"], 0)
+        self.assertTrue(is_valid_tour(result["route"][:-1], 4, 0))
+        self.assertEqual(result["route"][-1], 0)
+
+    def test_timeout_during_last_iteration(self):
+        d = euclid_matrix([(0, 0), (1, 0), (1, 1), (0, 1)])
+        # Hai lần tính đầu là khởi tạo. Giả lập hết giờ ở quạ đầu hoặc cuối vòng.
+        for cutoff, completed in [(3, 0), (4, 1)]:
+            with self.subTest(cutoff=cutoff), patch("algorithms.csa.time") as clock:
+                with patch("algorithms.csa.tour_length", wraps=tour_length) as cost:
+                    clock.perf_counter.side_effect = lambda: float(cost.call_count >= cutoff)
+                    result = crow_search_tsp(d, n_crows=2, max_iter=1, time_limit=1, seed=7)
+                    self.assertEqual(cost.call_count, cutoff)
+                self.assertTrue(result["timed_out"])
+                self.assertEqual(result["stop_reason"], "time_limit")
+                self.assertEqual(result["iterations"], completed)
+                self.assertEqual(result["history"][-1], result["length"])
+                self.assertEqual(result["length"], tour_length(d, result["tour"]))
 
     def test_trace_recorded(self):
         d = euclid_matrix([(0, 0), (1, 0), (1, 1), (0, 1)])

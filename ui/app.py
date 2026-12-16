@@ -4,7 +4,6 @@ from __future__ import annotations
 import csv
 import io
 import math
-import random
 import sys
 import threading
 import time
@@ -28,13 +27,17 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from utils.data_generator import generate_clustered_dataset, generate_random_dataset
+from utils.data_loader import load_datasets
 from utils.distance import MIN_DATASET_CITIES, build_distance_matrix, validate_dataset_coordinates
 from utils.solver_result import SolverResult, validate_solver_result
 
 ALGORITHMS = {"Backtrack": "algorithms.backtrack", "Crow Search Algorithm (CSA)": "algorithms.csa"}
 UNIT = "đơn vị"
 GRACE_SECONDS = 2.0  # chờ thêm nếu thuật toán không tự dừng đúng hạn
-SAMPLES = ["Hình vuông (4 điểm)", "Ngẫu nhiên", "Theo cụm"]
+SQUARE = "Hình vuông (4 điểm)"
+GENERATORS = {"Ngẫu nhiên": generate_random_dataset, "Theo cụm": generate_clustered_dataset}
+BENCHMARK_FILE = ROOT / "data" / "datasets.json"
 Point = tuple[float, float]
 
 
@@ -62,14 +65,9 @@ def parse_points(text: str) -> list[Point]:
 
 
 def make_sample(name: str, n: int, seed: int) -> list[Point]:
-    rng = random.Random(seed)
-    if name == "Hình vuông (4 điểm)":
+    if name == SQUARE:
         return [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-    if name == "Theo cụm":
-        centers = [(2.0, 2.0), (8.0, 2.0), (5.0, 8.0)]
-        return [(round(rng.gauss(cx, 0.8), 4), round(rng.gauss(cy, 0.8), 4))
-                for cx, cy in (centers[i % 3] for i in range(n))]
-    return [(round(rng.uniform(0, 10), 4), round(rng.uniform(0, 10), 4)) for _ in range(n)]
+    return [(x, y) for x, y in GENERATORS[name](n, seed)]
 
 
 def load_solver(module_name: str) -> Callable[..., SolverResult]:
@@ -138,10 +136,23 @@ def sidebar() -> dict:
         st.header("Dữ liệu")
         cfg["source"] = st.radio("Nguồn dữ liệu", ["Bộ dữ liệu mẫu", "Nhập tọa độ CSV"])
         if cfg["source"] == "Bộ dữ liệu mẫu":
-            cfg["sample"] = st.selectbox("Bộ dữ liệu mẫu", SAMPLES)
-            fixed = cfg["sample"] == SAMPLES[0]
-            cfg["n"] = int(st.number_input("Số thành phố", MIN_DATASET_CITIES, 500, 10, disabled=fixed))
-            cfg["data_seed"] = int(st.number_input("Seed tạo dữ liệu", 0, 2**31 - 1, 42, disabled=fixed))
+            try:
+                datasets = {d["name"]: d for d in load_datasets(BENCHMARK_FILE)}
+            except (OSError, ValueError) as exc:
+                st.error(f"Không tải được dữ liệu benchmark. {exc}")
+                datasets = {}
+            name = st.selectbox("Bộ dữ liệu mẫu", [SQUARE, *datasets, *GENERATORS])
+            if name in datasets:
+                dataset = datasets[name]
+                cfg["points"] = [(x, y) for x, y in dataset["coordinates"]]
+                cfg["distance_matrix"] = dataset["distance_matrix"]
+                st.caption(f"Benchmark · {len(cfg['points'])} thành phố · Seed dữ liệu {dataset['seed']}")
+            elif name == SQUARE:
+                cfg["points"] = make_sample(SQUARE, 4, 0)
+            else:
+                n = int(st.number_input("Số thành phố", MIN_DATASET_CITIES, 500, 10))
+                seed = int(st.number_input("Seed tạo dữ liệu", 0, 2**31 - 1, 42))
+                cfg["points"] = make_sample(name, n, seed)
         else:
             cfg["csv_text"] = st.text_area("Tọa độ CSV (mỗi dòng x,y)", "x,y\n0,0\n1,0\n1,1\n0,1", height=140)
 
@@ -167,7 +178,9 @@ def solver_options(cfg: dict) -> dict:
 
 
 def run_algorithm(cfg: dict, points) -> dict:
-    distances = build_distance_matrix(points)
+    distances = cfg.get("distance_matrix")
+    if distances is None:
+        distances = build_distance_matrix(points)
     solve = load_solver(ALGORITHMS[cfg["algorithm"]])
     options = solver_options(cfg)
 
@@ -219,7 +232,7 @@ def main() -> None:
         st.subheader("Dữ liệu đầu vào")
         try:
             if cfg["source"] == "Bộ dữ liệu mẫu":
-                points = make_sample(cfg["sample"], cfg["n"], cfg["data_seed"])
+                points = cfg["points"]
                 validate_dataset_coordinates(points)
             else:
                 points = parse_points(cfg["csv_text"])

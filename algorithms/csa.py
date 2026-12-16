@@ -65,8 +65,8 @@ def crow_search_tsp(
     Trả về dict:
       tour        : danh sách điểm theo thứ tự thăm (bắt đầu từ `start`, chưa lặp điểm đầu)
       length      : độ dài chu trình đóng
-      history     : độ dài tốt nhất sau mỗi vòng (history[0] = sau khởi tạo)
-      iterations  : số vòng đã chạy
+      history     : sau khởi tạo, từng vòng và cải thiện ở vòng dở dang nếu có
+      iterations  : số vòng hoàn tất
       timed_out   : True nếu dừng vì hết giờ
       stop_reason : 'max_iter' | 'time_limit' | 'patience' | 'trivial'
       runtime_ms  : thời gian giải (ms)
@@ -89,6 +89,20 @@ def crow_search_tsp(
     params = dict(n_crows=n_crows, max_iter=max_iter, ap=ap, fl=fl, start=start,
                   time_limit=time_limit, patience=patience)
     t0 = time.perf_counter()
+
+    def expired():
+        return time_limit is not None and time.perf_counter() - t0 >= time_limit
+
+    def finish(tour, length, history, reason, trace_log):
+        completed = len(history) - 1
+        if length < history[-1]:
+            history.append(length)
+        elapsed = time.perf_counter() - t0
+        timed_out = time_limit is not None and elapsed >= time_limit
+        return dict(tour=tour, length=length, history=history, iterations=completed,
+                    timed_out=timed_out, stop_reason="time_limit" if timed_out else reason,
+                    runtime_ms=elapsed * 1000, seed=seed, params=params, trace=trace_log)
+
     rng = random.Random(seed)
     m = n - 1  # số khóa mỗi quạ
 
@@ -96,20 +110,23 @@ def crow_search_tsp(
     if n <= 3:
         tour = [start] + [c for c in range(n) if c != start]
         L = tour_length(dist, tour)
-        return dict(tour=tour, length=L, history=[L], iterations=0,
-                    timed_out=False, stop_reason="trivial",
-                    runtime_ms=(time.perf_counter() - t0) * 1000,
-                    seed=seed, params=params, trace=[])
+        return finish(tour, L, [L], "trivial", [])
 
     def fitness(keys):
         return tour_length(dist, decode(keys, start, n))
 
     # ---- 1. Khởi tạo vị trí và bộ nhớ ----
-    X = [[rng.random() for _ in range(m)] for _ in range(n_crows)]
-    M = [x[:] for x in X]                      # ban đầu bộ nhớ = vị trí
-    F = [fitness(x) for x in M]                # độ dài của bộ nhớ
+    # Luôn đánh giá ít nhất một nghiệm để có chu trình hợp lệ khi hết giờ.
+    X, M, F = [], [], []
+    for i in range(n_crows):
+        if i and expired():
+            break
+        keys = [rng.random() for _ in range(m)]
+        X.append(keys)
+        M.append(keys[:])
+        F.append(fitness(keys))
 
-    best_idx = min(range(n_crows), key=lambda i: F[i])
+    best_idx = min(range(len(F)), key=F.__getitem__)
     best_len = F[best_idx]
     best_keys = M[best_idx][:]
     history = [best_len]
@@ -120,19 +137,17 @@ def crow_search_tsp(
                               memory_lengths=[round(f, 4) for f in F]))
 
     stop_reason = "max_iter"
-    timed_out = False
     no_improve = 0
-    it = 0
+
+    def current_result(reason):
+        return finish(decode(best_keys, start, n), best_len, history, reason, trace_log)
 
     # ---- 2. Vòng lặp chính ----
     for it in range(1, max_iter + 1):
-        if time_limit is not None and (time.perf_counter() - t0) >= time_limit:
-            stop_reason, timed_out = "time_limit", True
-            it -= 1
-            break
-
         new_X, steps = [], []
         for i in range(n_crows):
+            if expired():
+                return current_result("time_limit")
             j = rng.randrange(n_crows - 1)
             if j >= i:
                 j += 1                          # j != i
@@ -149,6 +164,8 @@ def crow_search_tsp(
 
         improved_round = False
         for (i, j, r, branch), new in zip(steps, new_X):
+            if expired():
+                return current_result("time_limit")
             f_new = fitness(new)
             X[i] = new                          # luôn hợp lệ nhờ mã hóa random-key
             updated = f_new < F[i]
@@ -171,11 +188,7 @@ def crow_search_tsp(
             stop_reason = "patience"
             break
 
-    tour = decode(best_keys, start, n)
-    return dict(tour=tour, length=best_len, history=history, iterations=it,
-                timed_out=timed_out, stop_reason=stop_reason,
-                runtime_ms=(time.perf_counter() - t0) * 1000,
-                seed=seed, params=params, trace=trace_log)
+    return current_result(stop_reason)
 
 
 def solve(
@@ -184,7 +197,6 @@ def solve(
 ) -> CSASolverResult:
     """Return a project-standard result while preserving the standalone CSA API."""
     validate_solver_options(start, time_limit)
-
     result = crow_search_tsp(
         distance_matrix, start=start, time_limit=time_limit, n_crows=population_size,
         max_iter=max_iterations, ap=awareness_probability, fl=flight_length, seed=seed,

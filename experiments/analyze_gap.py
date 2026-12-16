@@ -54,7 +54,10 @@ def analyze_case(df, dataset, seeds=(7, 8)):
         last = idle = None
         if seed is not None:
             history = json.loads(row.history)
-            if len(history) != row.iterations + 1:
+            # CSA giữ cả cải thiện cuối nếu hết giờ giữa vòng đánh giá.
+            partial = (row.status == "timeout" and len(history) == row.iterations + 2
+                       and history[-1] < history[-2])
+            if len(history) != row.iterations + 1 and not partial:
                 raise ValueError("Số vòng không khớp lịch sử.")
             last = last_improvement(history, total)
             idle = len(history) - 1 - last

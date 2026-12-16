@@ -4,11 +4,46 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from ui.app import ALGORITHMS, load_solver, validate_solver_result
+from ui.app import ALGORITHMS, BENCHMARK_FILE, load_solver, make_sample, validate_solver_result
+from utils.data_loader import load_datasets
 from utils.distance import build_distance_matrix
 
 
 POINTS = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+
+
+@pytest.mark.parametrize("dataset", load_datasets(BENCHMARK_FILE), ids=lambda d: d["name"])
+def test_generated_samples_match_benchmark(dataset):
+    label = {"random": "Ngẫu nhiên", "clustered": "Theo cụm"}[dataset["type"]]
+    points = make_sample(label, dataset["number_of_cities"], dataset["seed"])
+    assert points == [tuple(point) for point in dataset["coordinates"]]
+    for row, expected in zip(build_distance_matrix(points), dataset["distance_matrix"], strict=True):
+        assert row == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+
+def test_demo_reproduces_task9_case(monkeypatch):
+    app_path = Path(__file__).resolve().parents[1] / "ui" / "app.py"
+    app = AppTest.from_file(str(app_path), default_timeout=20).run()
+    data = load_datasets(BENCHMARK_FILE)
+    assert all(d["name"] in app.selectbox[0].options for d in data)
+    app.selectbox[0].set_value("random_10").run()
+    matrix = next(d["distance_matrix"] for d in data if d["name"] == "random_10")
+    from algorithms import backtrack
+    original = backtrack.solve
+
+    def verify_matrix(distances, **options):
+        assert distances == matrix
+        return original(distances, **options)
+
+    monkeypatch.setattr(backtrack, "solve", verify_matrix)
+    app.button[0].click().run()
+    assert not app.exception and not app.error
+    assert app.metric[0].value == "293.1793"
+    app.selectbox[1].set_value("Crow Search Algorithm (CSA)").run()
+    next(w for w in app.number_input if w.label == "Seed CSA").set_value(8).run()
+    app.button[0].click().run()
+    assert not app.exception and not app.error
+    assert app.metric[0].value == "324.8155"
 
 
 @pytest.mark.parametrize("algorithm_name", list(ALGORITHMS))
