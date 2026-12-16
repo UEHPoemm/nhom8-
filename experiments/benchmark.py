@@ -1,10 +1,6 @@
+"""Thực nghiệm TSP. Xem các chế độ bằng python -m experiments.benchmark --help."""
 
-"""Benchmark Backtracking vÃ  CSA cho bÃ i toÃ¡n TSP.
-
-Cháº¡y tá»« thÆ° má»¥c gá»‘c dá»± Ã¡n:
-    python -m experiments.benchmark
-"""
-
+import argparse
 import csv
 import json
 import platform
@@ -36,6 +32,7 @@ CSA_PARAMS = {
 }
 
 CSA_SEEDS = list(range(10))
+VALIDATION_SEEDS = list(range(10, 20))
 
 PARAMETER_EXPERIMENTS = {
     "population_size": [15, 30, 50],
@@ -54,6 +51,8 @@ CSV_FIELDS = [
     "iterations",
     "stop_reason",
     "history",
+    "route",
+    "optimality_proven",
     "tour_length",
     "runtime_ms",
     "valid",
@@ -64,7 +63,7 @@ CSV_FIELDS = [
 
 
 def get_code_version():
-    """Láº¥y commit Git hiá»‡n táº¡i náº¿u cÃ³."""
+
     try:
         return subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
@@ -72,12 +71,19 @@ def get_code_version():
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
 def get_machine_info():
-    """Thu tháº­p thÃ´ng tin mÃ´i trÆ°á»ng thá»±c nghiá»‡m."""
+    try:
+        dirty = bool(subprocess.check_output(
+            ["git", "status", "--porcelain", "--", "algorithms", "utils", "experiments", "data"],
+            cwd=ROOT, stderr=subprocess.DEVNULL,
+        ))
+    except (OSError, subprocess.CalledProcessError):
+        dirty = None
+
     return {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "operating_system": platform.platform(),
@@ -87,9 +93,7 @@ def get_machine_info():
         "code_version": get_code_version(),
         "time_limit_seconds": TIME_LIMIT,
         "csa_parameters": CSA_PARAMS,
-        "csa_seeds": CSA_SEEDS,
-        "backtrack_runs_per_dataset": 1,
-        "csa_runs_per_dataset": len(CSA_SEEDS),
+        "source_or_data_modified": dirty,
     }
 
 def csa_benchmark_solve(
@@ -126,7 +130,7 @@ def csa_benchmark_solve(
     }
 
 def run_one(algorithm, solve, dataset, seed=None, csa_params=None):
-    """Cháº¡y má»™t láº§n vÃ  kiá»ƒm tra nghiá»‡m Ä‘á»™c láº­p."""
+
     matrix = dataset["distance_matrix"]
 
     params = {
@@ -167,6 +171,8 @@ def run_one(algorithm, solve, dataset, seed=None, csa_params=None):
             "iterations": iterations,
             "stop_reason": result.get("stop_reason", ""),
             "history": json.dumps(history, ensure_ascii=False),
+            "route": json.dumps(result["route"]) if valid else "",
+            "optimality_proven": valid and result["optimality_proven"],
             "tour_length": distance if valid else "",
             "runtime_ms": runtime_ms,
             "valid": valid,
@@ -188,6 +194,8 @@ def run_one(algorithm, solve, dataset, seed=None, csa_params=None):
             "iterations": "",
             "stop_reason": "",
             "history": "",
+            "route": "",
+            "optimality_proven": False,
             "tour_length": "",
             "runtime_ms": round(wall_runtime_ms, 4),
             "valid": False,
@@ -197,269 +205,94 @@ def run_one(algorithm, solve, dataset, seed=None, csa_params=None):
         }
 
 
-def run_benchmark():
-    """Cháº¡y toÃ n bá»™ thá»±c nghiá»‡m vÃ  lÆ°u káº¿t quáº£."""
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+def experiment_plan(mode):
+    """Mỗi cấu hình gồm nhãn xuất CSV và bộ tham số thực sự truyền vào CSA."""
+    if mode == "parameters":
+        configs = [
+            ({"experiment_factor": factor, "experiment_value": value},
+             {**CSA_PARAMS, factor: value})
+            for factor, values in PARAMETER_EXPERIMENTS.items()
+            for value in values
+        ]
+        return "parameter_experiment", CSA_SEEDS, configs
+    if mode == "validation":
+        return "parameter_validation", VALIDATION_SEEDS, [
+            ({"configuration": "baseline"}, CSA_PARAMS),
+            ({"configuration": "proposed"}, {**CSA_PARAMS, "awareness_probability": 0.2}),
+        ]
+    if mode in ("benchmark", "convergence"):
+        prefix = "benchmark" if mode == "benchmark" else "benchmark_convergence"
+        return prefix, CSA_SEEDS, [({}, CSA_PARAMS)]
+    raise ValueError(f"Unknown mode: {mode}")
 
+
+def run_experiment(mode, output_dir):
+    prefix, seeds, configs = experiment_plan(mode)
     datasets = load_datasets(ROOT / "data" / "datasets.json")
+    compare = mode in ("benchmark", "convergence")
+    total = len(datasets) * (int(compare) + len(configs) * len(seeds))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    metadata = get_machine_info()
+    metadata.update(
+        mode=mode, total_runs=total, csa_seeds=seeds,
+        backtrack_runs_per_dataset=int(compare),
+        csa_runs_per_dataset=len(configs) * len(seeds),
+        total_configurations=len(configs),
+        unique_configurations=len({tuple(sorted(params.items())) for _, params in configs}),
+    )
+    if mode == "parameters":
+        metadata.update(experiment_type="One-Factor-at-a-Time (OFAT)",
+                        parameter_experiments=PARAMETER_EXPERIMENTS)
+    elif mode == "validation":
+        metadata.update(experiment_type="CSA Parameter Validation",
+                        configurations={label["configuration"]: params for label, params in configs})
+
+    print(f"{mode}: {total} runs", flush=True)
     rows = []
-
-    total_runs = len(datasets) * (1 + len(CSA_SEEDS))
-    current_run = 0
-
-    print("=" * 65)
-    print("BENCHMARK TSP: BACKTRACKING VS CSA")
-    print("=" * 65)
-    print(f"So bo du lieu: {len(datasets)}")
-    print(f"Gioi han thoi gian: {TIME_LIMIT} giay/lan")
-    print(f"So seed CSA: {len(CSA_SEEDS)}")
-    print(f"Tong so lan chay: {total_runs}")
-    print("=" * 65)
-
     for dataset in datasets:
-        print(
-            f"\nBo du lieu: {dataset['name']} "
-            f"({dataset['number_of_cities']} thanh pho)"
-        )
+        if compare:
+            rows.append(run_one("Backtracking", backtrack_solve, dataset))
+        for labels, params in configs:
+            for seed in seeds:
+                row = run_one("CSA", csa_benchmark_solve, dataset, seed, params)
+                rows.append({**labels, **row})
+        print(f"{dataset['name']}: {len(rows)}/{total}", flush=True)
 
-        current_run += 1
-        print(f"[{current_run}/{total_runs}] Backtracking...")
-
-        row = run_one(
-            "Backtracking",
-            backtrack_solve,
-            dataset,
-        )
-        rows.append(row)
-
-        print(
-            f"  Trang thai: {row['status']} | "
-            f"Hop le: {row['valid']} | "
-            f"Thoi gian: {row['runtime_ms']} ms"
-        )
-
-        for seed in CSA_SEEDS:
-            current_run += 1
-            print(f"[{current_run}/{total_runs}] CSA - seed {seed}...")
-
-            row = run_one(
-                "CSA",
-                csa_benchmark_solve,
-                dataset,
-                seed=seed,
-            )
-            rows.append(row)
-
-            print(
-                f"  Trang thai: {row['status']} | "
-                f"Hop le: {row['valid']} | "
-                f"Thoi gian: {row['runtime_ms']} ms"
-            )
-
-    csv_path = RESULTS_DIR / "benchmark_convergence_results.csv"
-
+    csv_path = output_dir / f"{prefix}_results.csv"
+    metadata_path = output_dir / f"{prefix}_metadata.json"
+    fields = [*configs[0][0], *CSV_FIELDS]
     with csv_path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.DictWriter(file, fieldnames=CSV_FIELDS)
+        writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+    metadata["invalid_runs"] = sum(not row["valid"] for row in rows)
+    metadata["timeout_runs"] = sum(row["timeout"] for row in rows)
+    metadata_path.write_text(json.dumps(metadata, indent=4, ensure_ascii=False), encoding="utf-8")
+    print(csv_path.name, metadata_path.name, sep="\n")
+    if metadata["invalid_runs"]:
+        raise RuntimeError(f"Invalid runs: {metadata['invalid_runs']}. See CSV error column.")
 
-    metadata_path = RESULTS_DIR / "benchmark_convergence_metadata.json"
 
-    with metadata_path.open("w", encoding="utf-8") as file:
-        json.dump(
-            get_machine_info(),
-            file,
-            indent=4,
-            ensure_ascii=False,
-        )
-
-    valid_count = sum(row["valid"] for row in rows)
-    timeout_count = sum(row["timeout"] for row in rows)
-
-    print("\n" + "=" * 65)
-    print("DA HOAN THANH BENCHMARK")
-    print("=" * 65)
-    print(f"Tong so lan chay: {len(rows)}")
-    print(f"So ket qua hop le: {valid_count}")
-    print(f"So lan het gio: {timeout_count}")
-    print(f"CSV: {csv_path}")
-    print(f"Thong tin may: {metadata_path}")
+def run_benchmark():
+    run_experiment("benchmark", RESULTS_DIR)
 
 
 def run_parameter_experiment():
-    """Danh gia anh huong cua cac tham so CSA."""
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
-    datasets = load_datasets(ROOT / "data" / "datasets.json")
-    rows = []
-
-    configurations = []
-
-    for factor, values in PARAMETER_EXPERIMENTS.items():
-        for value in values:
-            params = CSA_PARAMS.copy()
-            params[factor] = value
-
-            configurations.append({
-                "factor": factor,
-                "value": value,
-                "params": params,
-            })
-
-    total_runs = len(configurations) * len(datasets) * len(CSA_SEEDS)
-    current_run = 0
-
-    print("=" * 65)
-    print("CSA PARAMETER EXPERIMENT")
-    print("=" * 65)
-    print(f"So cau hinh: {len(configurations)}")
-    print(f"So bo du lieu: {len(datasets)}")
-    print(f"So seed: {len(CSA_SEEDS)}")
-    print(f"Tong so lan chay: {total_runs}")
-
-    for config in configurations:
-        factor = config["factor"]
-        value = config["value"]
-        params = config["params"]
-
-        print(f"\nTham so: {factor} = {value}")
-
-        for dataset in datasets:
-            for seed in CSA_SEEDS:
-                current_run += 1
-
-                print(
-                    f"[{current_run}/{total_runs}] "
-                    f"{dataset['name']} - seed {seed}"
-                )
-
-                row = run_one(
-                    "CSA",
-                    csa_benchmark_solve,
-                    dataset,
-                    seed=seed,
-                    csa_params=params,
-                )
-
-                row["experiment_factor"] = factor
-                row["experiment_value"] = value
-                rows.append(row)
-
-    fields = ["experiment_factor", "experiment_value"] + CSV_FIELDS
-
-    csv_path = RESULTS_DIR / "parameter_experiment_results.csv"
-
-    with csv_path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.DictWriter(file, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
-
-    metadata = get_machine_info()
-    metadata["experiment_type"] = "One-Factor-at-a-Time (OFAT)"
-    metadata["parameter_experiments"] = PARAMETER_EXPERIMENTS
-    metadata["total_configurations"] = len(configurations)
-    metadata["total_runs"] = len(rows)
-
-    metadata_path = RESULTS_DIR / "parameter_experiment_metadata.json"
-
-    with metadata_path.open("w", encoding="utf-8") as file:
-        json.dump(metadata, file, indent=4, ensure_ascii=False)
-
-    valid_count = sum(row["valid"] for row in rows)
-    timeout_count = sum(row["timeout"] for row in rows)
-
-    print("\n" + "=" * 65)
-    print("DA HOAN THANH PARAMETER EXPERIMENT")
-    print("=" * 65)
-    print(f"Tong so lan chay: {len(rows)}")
-    print(f"So ket qua hop le: {valid_count}")
-    print(f"So lan het gio: {timeout_count}")
-    print(f"CSV: {csv_path}")
-    print(f"Metadata: {metadata_path}")
+    run_experiment("parameters", RESULTS_DIR)
 
 
 def run_parameter_validation():
-    """So sanh cau hinh CSA goc va cau hinh de xuat."""
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    run_experiment("validation", RESULTS_DIR)
 
-    datasets = load_datasets(ROOT / "data" / "datasets.json")
-    rows = []
 
-    configurations = {
-        "baseline": CSA_PARAMS.copy(),
-        "proposed": {
-            **CSA_PARAMS,
-            "awareness_probability": 0.2,
-        },
-    }
-
-    total_runs = len(configurations) * len(datasets) * len(CSA_SEEDS)
-    current_run = 0
-
-    print("=" * 65)
-    print("CSA PARAMETER VALIDATION")
-    print("=" * 65)
-    print(f"So cau hinh: {len(configurations)}")
-    print(f"So bo du lieu: {len(datasets)}")
-    print(f"So seed: {len(CSA_SEEDS)}")
-    print(f"Tong so lan chay: {total_runs}")
-
-    for config_name, params in configurations.items():
-        print(f"\nCau hinh: {config_name}")
-        print(f"Tham so: {params}")
-
-        for dataset in datasets:
-            for seed in CSA_SEEDS:
-                current_run += 1
-
-                print(
-                    f"[{current_run}/{total_runs}] "
-                    f"{config_name} - {dataset['name']} "
-                    f"- seed {seed}"
-                )
-
-                row = run_one(
-                    "CSA",
-                    csa_benchmark_solve,
-                    dataset,
-                    seed=seed,
-                    csa_params=params,
-                )
-
-                row["configuration"] = config_name
-                rows.append(row)
-
-    fields = ["configuration"] + CSV_FIELDS
-
-    csv_path = RESULTS_DIR / "parameter_validation_results.csv"
-
-    with csv_path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.DictWriter(file, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
-
-    metadata = get_machine_info()
-    metadata["experiment_type"] = "CSA Parameter Validation"
-    metadata["configurations"] = configurations
-    metadata["total_runs"] = len(rows)
-
-    metadata_path = RESULTS_DIR / "parameter_validation_metadata.json"
-
-    with metadata_path.open("w", encoding="utf-8") as file:
-        json.dump(metadata, file, indent=4, ensure_ascii=False)
-
-    valid_count = sum(row["valid"] for row in rows)
-    timeout_count = sum(row["timeout"] for row in rows)
-
-    print("\n" + "=" * 65)
-    print("DA HOAN THANH PARAMETER VALIDATION")
-    print("=" * 65)
-    print(f"Tong so lan chay: {len(rows)}")
-    print(f"So ket qua hop le: {valid_count}")
-    print(f"So lan het gio: {timeout_count}")
-    print(f"CSV: {csv_path}")
-    print(f"Metadata: {metadata_path}")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=["benchmark", "convergence", "parameters", "validation"],
+                        default="benchmark", help="Default: benchmark (88 runs)")
+    parser.add_argument("--output-dir", type=Path, default=RESULTS_DIR)
+    args = parser.parse_args(argv)
+    run_experiment(args.mode, args.output_dir)
 
 
 if __name__ == "__main__":
-    run_parameter_experiment()
+    main()
