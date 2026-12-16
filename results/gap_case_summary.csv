@@ -1,0 +1,4 @@
+﻿dataset_id,algorithm,seed,route,reported_length,verified_length,gap_percent,status,last_improvement,stagnant_iterations
+random_10,Backtracking,,"[0, 6, 8, 5, 2, 1, 7, 9, 4, 3, 0]",293.179319287,293.179319287,0,completed,,
+random_10,CSA,7,"[0, 6, 8, 4, 9, 7, 1, 2, 5, 3, 0]",335.030859015,335.030859015,14.2750654547,completed,66,434
+random_10,CSA,8,"[0, 5, 2, 1, 7, 9, 4, 3, 8, 6, 0]",324.81550608,324.81550608,10.7907293288,completed,377,123

@@ -1,0 +1,59 @@
+{
+    "timestamp": "2026-12-16T17:56:11",
+    "operating_system": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "machine": "AMD64",
+    "python_version": "3.12.10 (main, May 30 2025, 05:39:07) [MSC v.1943 64 bit (AMD64)]",
+    "code_version": "81ad7ac19a3d4541b3fc3e7c604e4a5104948a1d",
+    "time_limit_seconds": 10.0,
+    "csa_parameters": {
+        "population_size": 30,
+        "max_iterations": 500,
+        "awareness_probability": 0.1,
+        "flight_length": 2.0
+    },
+    "source_or_data_modified": false,
+    "mode": "parameters",
+    "total_runs": 960,
+    "csa_seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+    ],
+    "backtrack_runs_per_dataset": 0,
+    "csa_runs_per_dataset": 120,
+    "total_configurations": 12,
+    "unique_configurations": 9,
+    "experiment_type": "One-Factor-at-a-Time (OFAT)",
+    "parameter_experiments": {
+        "population_size": [
+            15,
+            30,
+            50
+        ],
+        "max_iterations": [
+            100,
+            300,
+            500
+        ],
+        "awareness_probability": [
+            0.05,
+            0.1,
+            0.2
+        ],
+        "flight_length": [
+            1.0,
+            2.0,
+            3.0
+        ]
+    },
+    "invalid_runs": 0,
+    "timeout_runs": 0
+}
