@@ -10,7 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from algorithms.backtrack import backtrack_tsp
+from algorithms.backtrack import backtrack_tsp, solve
 
 
 def euclid_matrix(points):
@@ -187,6 +187,12 @@ class TestBacktrack(unittest.TestCase):
 
 
 class TestInvalidInput(unittest.TestCase):
+    def test_project_solver_rejects_asymmetric_matrix_and_nonzero_diagonal(self):
+        bad_matrices = ([[0, 1], [2, 0]], [[1, 2], [2, 0]])
+        for matrix in bad_matrices:
+            with self.subTest(matrix=matrix), self.assertRaises(ValueError):
+                solve(matrix)
+
 
     def test_bad_matrices(self):
         bad_matrices = [
