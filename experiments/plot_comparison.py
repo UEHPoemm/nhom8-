@@ -31,6 +31,7 @@ def figure(title, cols=1, rows=1):
 def save(fig, path):
     fig.savefig(path, dpi=180)
     plt.close(fig)
+    print("Saved:", path.name)
 
 
 def plot_runtime(summary, root):

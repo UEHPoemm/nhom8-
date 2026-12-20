@@ -7,9 +7,8 @@ MIN_DATASET_CITIES = 3
 
 def euclidean_distance(point_a, point_b):
     """
-    Tinh khoang cach Euclid giua hai diem 2D.
+    Tinh khoang cach Euclid giua hai diem 2D.   
     """
-
     dx = point_a[0] - point_b[0]
     dy = point_a[1] - point_b[1]
 

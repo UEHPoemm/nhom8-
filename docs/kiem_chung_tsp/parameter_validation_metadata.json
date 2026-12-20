@@ -1,0 +1,51 @@
+{
+    "timestamp": "2026-12-20T07:52:30",
+    "operating_system": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "machine": "AMD64",
+    "python_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "code_version": "747dcd7b78c64688acf9df4bb0ddfb67b300caeb",
+    "time_limit_seconds": 10.0,
+    "csa_parameters": {
+        "population_size": 30,
+        "max_iterations": 500,
+        "awareness_probability": 0.1,
+        "flight_length": 2.0
+    },
+    "source_or_data_modified": true,
+    "mode": "validation",
+    "total_runs": 160,
+    "csa_seeds": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+    ],
+    "backtrack_runs_per_dataset": 0,
+    "csa_runs_per_dataset": 20,
+    "total_configurations": 2,
+    "unique_configurations": 2,
+    "experiment_type": "CSA Parameter Validation",
+    "configurations": {
+        "baseline": {
+            "population_size": 30,
+            "max_iterations": 500,
+            "awareness_probability": 0.1,
+            "flight_length": 2.0
+        },
+        "proposed": {
+            "population_size": 30,
+            "max_iterations": 500,
+            "awareness_probability": 0.2,
+            "flight_length": 2.0
+        }
+    },
+    "invalid_runs": 0,
+    "timeout_runs": 0
+}

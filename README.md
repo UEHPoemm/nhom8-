@@ -142,7 +142,7 @@ New-Item -ItemType Directory -Path $out | Out-Null
 Copy-Item results/benchmark_results.csv, results/benchmark_convergence_results.csv, results/parameter_experiment_results.csv, results/parameter_validation_results.csv -Destination $out
 ```
 
-### B. Chạy lại thực nghiệm từ dữ liệu gốc (Task 8)
+### B. Chạy lại thực nghiệm từ dữ liệu gốc 
 
 ```powershell
 $out = Join-Path $env:TEMP ("tsp-" + [guid]::NewGuid())

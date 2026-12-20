@@ -73,6 +73,7 @@ def main():
     parser.add_argument("--focus", default="random_10")
     args = parser.parse_args()
     plot_convergence(args.input, args.output, args.datasets, args.focus)
+    print("Saved:", args.output.name)
 
 
 if __name__ == "__main__":
